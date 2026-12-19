@@ -330,6 +330,13 @@ AsyncConnection::~AsyncConnection() {
     auto conn = std::make_unique<AsyncConnection>(
         client(), getKey(), std::move(connHolder));
     conn->needToCloneConnection_ = false;
+    // The holder is already connected, so this only marks the clone as
+    // initialized, as the pool does for the connections it hands out. Without
+    // it, a reset that times out or is cancelled leaves the connection open
+    // (MysqlOperationImpl::completeOperationInner() only closes initialized
+    // connections) and the dying callback hands it back to the pool with the
+    // reset's reply still unread.
+    conn->initialize(false);
     conn->setConnectionOptions(getConnectionOptions());
     conn->setConnectionDyingCallback(std::move(conn_dying_callback_));
     conn_dying_callback_ = nullptr;
